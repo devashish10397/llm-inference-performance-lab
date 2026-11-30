@@ -114,6 +114,106 @@ The laptop's thermal result is the clearest performance limitation:
 after warming, the GPU remained at 210 MHz and the sustained P50 end-to-end
 latency increased 45.21% relative to the short baseline.
 
+## Matched workload (Part 2): prefill vs decode
+
+Reviewer feedback on the original writeup pointed out that the direct-decode
+experiments (baseline, KV-cache, batching) used a 4-token placeholder prompt
+while the vLLM experiments used a 128-token prompt, so the two paths were
+never actually comparable, and prefill (prompt processing) time was never
+reported separately from decode (token generation) time.
+
+This section re-runs both paths on identical workloads:
+
+- **SHORT**: 32 prompt tokens, 32 output tokens
+- **LONG**: 512 prompt tokens, 32 output tokens (same output cap, so only
+  prompt length changes)
+- **direct_decode**: `src/inference/kv_cache.py --mode on`, one in-flight
+  request, PyTorch eager decode with KV-cache enabled, 5 measured runs
+- **vllm_served**: vLLM 0.34.0 behind GuideLLM at concurrency 1 (the
+  apples-to-apples single-stream point; concurrency 2 and 4 were also
+  captured for context)
+
+Full detail: [`results/machines/gm700-desktop/matched-workload/`](machines/gm700-desktop/matched-workload/README.md).
+
+### Fit matrix
+
+Every `(machine, path, workload)` cell gets an explicit outcome instead of
+being silently dropped. Full file:
+[`results/machines/matched-workload-fit-matrix.csv`](machines/matched-workload-fit-matrix.csv).
+
+| Machine | Path | Workload | Status | Notes |
+|---|---|---|---|---|
+| gm700-desktop | direct_decode | short | OK | Single in-flight request, KV-cache on |
+| gm700-desktop | direct_decode | long | OK | Single in-flight request, KV-cache on |
+| gm700-desktop | vllm_served | short | OK | Concurrency 1/2/4, zero errors |
+| gm700-desktop | vllm_served | long | OK | Concurrency 1/2/4, zero errors |
+| rtx3050ti-laptop | direct_decode | short/long | NOT_ATTEMPTED | Pending; see reproduction command in the fit matrix CSV |
+| rtx3050ti-laptop | vllm_served | short/long | NOT_ATTEMPTED | Pending; see reproduction command in the fit matrix CSV |
+
+The laptop rows are an honest gap, not an omission: the tooling and scenario
+files are committed and ready, but the runs have not been executed on that
+machine yet. Re-running `python -m src.analysis.matched_workload --root
+results/machines/rtx3050ti-laptop` after they are will flip those rows to `OK`
+automatically.
+
+### Desktop results: prefill scales with prompt length, decode does not
+
+| Path | Workload | Prefill/TTFT P50 | Decode/TPOT P50 |
+|---|---|---:|---:|
+| direct_decode | short (32 prompt) | 6.94 ms | 5.70 ms |
+| direct_decode | long (512 prompt) | 8.19 ms (+18.1%) | 5.78 ms (+1.3%) |
+| vllm_served c=1 | short (32 prompt) | 8.46 ms | 1.36 ms |
+| vllm_served c=1 | long (512 prompt) | 11.55 ms (+36.5%) | 1.51 ms (+10.9%) |
+
+Charts: [`prefill_scaling.png`](machines/gm700-desktop/matched-workload/prefill_scaling.png),
+[`decode_scaling.png`](machines/gm700-desktop/matched-workload/decode_scaling.png).
+
+The concept the reviewer asked about does show up clearly on this GPU: a
+16x longer prompt (32 to 512 tokens) moves prefill/TTFT noticeably in both
+paths, while decode/TPOT barely moves, because decode cost is paid per output
+token and the output cap did not change. That separation holds whether the
+request goes through a raw PyTorch forward pass or through a served vLLM
+endpoint.
+
+What differs between the two paths is where the time goes:
+
+- vLLM's decode step is **3.8-4.2x faster per token** than the direct eager
+  PyTorch decode loop (1.36-1.51 ms vs 5.70-5.78 ms), the expected benefit of
+  paged attention and a compiled serving engine.
+- vLLM's prefill/TTFT is **1.2-1.4x slower** than the direct path at the same
+  prompt length, most likely HTTP and request-scheduling overhead that a
+  single raw forward pass does not pay.
+
+In other words: for a model this small, the serving engine's advantage is a
+decode-side effect, not a prefill-side one. A write-up that only reports
+end-to-end latency would have hidden that distinction.
+
+### A methodology caveat worth reporting, not hiding
+
+GuideLLM flagged every concurrency level in both workloads with the same
+warning: *"mean generation delay was 4-5% of mean time to first token;
+likely bottlenecked by the data generation."* GPT-2 on this GPU is fast
+enough that the benchmark client's own synthetic-prompt generation is
+measurably competing with the server for time at these latencies. The
+numbers above are still valid medians, but absolute concurrency throughput
+figures from this client should not be read as a hard ceiling on the server.
+
+### What is still outstanding
+
+- Laptop-side SHORT/LONG runs (direct and vLLM) are not captured yet; see the
+  fit matrix and the reproduction steps in
+  [`matched-workload/README.md`](machines/gm700-desktop/matched-workload/README.md).
+- The pre-existing laptop vLLM numbers elsewhere in this report come from two
+  different capture runs for the same nominal 128/32 workload: the main
+  [`vllm/summary.csv`](machines/rtx3050ti-laptop/vllm/summary.csv) swept
+  concurrency up to 16, while the
+  [`optimization/vllm/summary.csv`](machines/rtx3050ti-laptop/optimization/vllm/summary.csv)
+  run used in the "Matched vLLM workload" table above deliberately stopped at
+  concurrency 8 and reports different absolute TTFT values for the same
+  concurrency levels. Neither file is wrong, but they are two separate runs,
+  not one, and should not be mixed without saying so - which is exactly the
+  kind of mismatch this section exists to catch.
+
 ## Conclusion
 
 The RTX 3050 Ti laptop is usable for learning inference internals and
@@ -153,3 +253,5 @@ not as a runtime performance result.
 - [Laptop optimization report](machines/rtx3050ti-laptop/optimization/README.md)
 - [Cross-machine summary](machines/gm700-desktop/comparison/summary.csv)
 - [Optimization improvements](machines/rtx3050ti-laptop/optimization/improvements.csv)
+- [Matched workload (Part 2) report and reproduction steps](machines/gm700-desktop/matched-workload/README.md)
+- [Matched workload fit matrix](machines/matched-workload-fit-matrix.csv)

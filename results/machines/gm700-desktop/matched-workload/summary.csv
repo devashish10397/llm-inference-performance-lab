@@ -1,0 +1,9 @@
+machine,path,workload,prompt_tokens,output_tokens,concurrency,successful,errored,incomplete,prefill_or_ttft_p50_ms,prefill_or_ttft_p95_ms,decode_or_tpot_p50_ms,decode_or_tpot_p95_ms,output_tps,notes
+gm700-desktop,direct_decode,long,512,32,1,5,0,0,8.191299973987043,8.5083800368011,5.775964503446894,5.980816777915724,168.93238419143637,"Single in-flight request, KV-cache on, PyTorch eager decode."
+gm700-desktop,direct_decode,short,32,32,1,5,0,0,6.9370000855997205,7.204200071282685,5.699606443334732,5.706908387101946,172.0543885339078,"Single in-flight request, KV-cache on, PyTorch eager decode."
+gm700-desktop,vllm_served,long,512,32,1,1242,0,1,11.55400276184082,12.691974639892578,1.5061646699905396,1.6025453805923462,662.4,This means that the benchmark was likely bottlenecked by the data generation.
+gm700-desktop,vllm_served,long,512,32,2,2192,0,0,17.297744750976562,19.420385360717773,1.6986504197120667,1.8770471215248108,1168.1666666666665,This means that the benchmark was likely bottlenecked by the data generation.
+gm700-desktop,vllm_served,long,512,32,4,3696,0,0,23.650407791137695,25.43807029724121,2.0228326320648193,2.127602696418762,1970.6005637933436,This means that the benchmark was likely bottlenecked by the data generation.
+gm700-desktop,vllm_served,short,32,32,1,1350,0,0,8.46242904663086,9.52458381652832,1.3576745986938477,1.5015676617622375,719.7166666666667,This means that the benchmark was likely bottlenecked by the data generation.
+gm700-desktop,vllm_served,short,32,32,2,2306,0,2,14.514446258544922,16.648530960083008,1.5997812151908875,1.7474368214607239,1229.8666666666668,This means that the benchmark was likely bottlenecked by the data generation.
+gm700-desktop,vllm_served,short,32,32,4,4213,0,0,16.72959327697754,18.776416778564453,1.7547160387039185,1.9670724868774414,2246.7354492040536,This means that the benchmark was likely bottlenecked by the data generation.

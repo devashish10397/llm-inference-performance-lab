@@ -185,16 +185,20 @@ Completed:
 - RTX 3050 Ti laptop optimization campaign
 - RTX 5060 Ti GM700 desktop benchmark bundle
 - Cross-machine, temperature, power, batching and KV-cache charts
+- Part 2: matched short/long prompt workload comparing direct decode and vLLM
+  serving with an explicit fit matrix (GM700 desktop; see below)
 
 Remaining:
 - Phase 05 MLC LLM CUDA runtime, quantization and direct runtime comparison
 - MLC LLM is blocked on RTX 5060 Ti/WSL2: both CUDA 12.8/13.0 wheel imports and the source build failed or segfaulted
-- Equal-prompt and equal-runtime cross-machine reruns
+- Part 2 matched-workload runs on the RTX 3050 Ti laptop (tooling and scenarios are committed and ready; see the fit matrix)
 - P95/P99, sustained-clock, CPU/RAM, power-efficiency and noise profiling
 - Quantized 0.5B/1B model experiments within VRAM limits
 - Blog-ready article draft and publication review
 
-See [vLLM serving results](docs/04_vllm_results.md) for the completed concurrency experiment.
+See [vLLM serving results](docs/04_vllm_results.md) for the completed concurrency experiment, and the
+["Matched workload (Part 2)"](results/combined-final-report.md#matched-workload-part-2-prefill-vs-decode)
+section of the combined report for the prefill-vs-decode comparison and fit matrix.
 
 ## Machine Benchmark Results
 

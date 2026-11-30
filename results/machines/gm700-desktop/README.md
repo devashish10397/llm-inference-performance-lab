@@ -90,6 +90,17 @@ per concurrency level. All five levels recorded zero errored requests.
 | 8 | 24.2724 ms | 26.5276 ms | 2.1617 ms | 3768.2667 | 117.758 |
 | 16 | 39.7477 ms | 43.4449 ms | 2.9429 ms | 5539.4333 | 173.067 |
 
+## Matched Workload (Part 2)
+
+The experiments above compare a 4-token direct PyTorch prompt against a
+128-token vLLM prompt, which are not equivalent. `matched-workload/` reruns
+direct decode and vLLM serving on the same SHORT (32/32) and LONG (512/32)
+prompt/output pairs and separates prefill/TTFT from decode/TPOT in the
+results. See
+[`matched-workload/README.md`](matched-workload/README.md) and the
+["Matched workload (Part 2)"](../../combined-final-report.md#matched-workload-part-2-prefill-vs-decode)
+section of the combined report for the full writeup.
+
 ## Temperature and Power
 
 | Machine | Temperature range | Power range |
@@ -108,12 +119,15 @@ were different, so these readings should be treated as observational.
 - `batching/`: fixed-batch measurements and charts.
 - `vllm/`: completion scenario, normalized summary and charts.
 - `comparison/`: matched cross-machine normalized summary and chart.
+- `matched-workload/`: Part 2 matched SHORT/LONG prompt comparison between
+  direct decode and vLLM serving, with a fit matrix.
 
 ## Limitations
 
 - Direct PyTorch/KV/batching used a 4-token prompt.
 - vLLM used a 128-token prompt.
 - These prompt lengths are not directly equivalent; use the comparison only
-  to observe directional differences.
+  to observe directional differences. `matched-workload/` addresses this gap
+  with an explicit SHORT/LONG prompt pair shared by both paths.
 - vLLM and direct PyTorch used different serving and timing paths.
 - Raw GuideLLM JSON and long logs are not included in this publishable bundle.

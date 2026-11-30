@@ -90,6 +90,13 @@ def main() -> None:
         type=Path,
         default=Path("results/03_batching/runs.csv"),
     )
+    parser.add_argument("--prompt", default="Large language model inference")
+    parser.add_argument(
+        "--prompt-token-counts",
+        type=str,
+        default=None,
+        help="Comma-separated prompt token targets, for example: 32,512",
+    )
     args = parser.parse_args()
 
     if args.requests < 1:
@@ -112,122 +119,141 @@ def main() -> None:
     ).to(device)
     model.eval()
 
-    for _ in range(args.warmup):
-        warmup_ids = tokenizer(
-            ["Large language model inference"],
-            return_tensors="pt",
-            padding=True,
-        )
-        with torch.inference_mode():
-            model.generate(
-                input_ids=warmup_ids["input_ids"].to(device),
-                attention_mask=warmup_ids["attention_mask"].to(device),
-                max_new_tokens=args.max_new_tokens,
-                do_sample=False,
-                pad_token_id=tokenizer.pad_token_id,
+    prompt_counts = (
+        [int(value.strip()) for value in args.prompt_token_counts.split(",")]
+        if args.prompt_token_counts
+        else [None]
+    )
+    if any(count < 1 for count in prompt_counts if count is not None):
+        parser.error("prompt token counts must be at least 1")
+
+    for prompt_count in prompt_counts:
+        sweep_prompt = args.prompt
+        if prompt_count is not None:
+            while len(tokenizer(sweep_prompt)["input_ids"]) < prompt_count:
+                sweep_prompt += " large language model inference"
+        prompt_tokens = len(tokenizer(sweep_prompt)["input_ids"])
+
+        for _ in range(args.warmup):
+            warmup_ids = tokenizer(
+                [sweep_prompt],
+                return_tensors="pt",
+                padding=True,
             )
-        if device == "cuda":
-            torch.cuda.synchronize()
+            with torch.inference_mode():
+                model.generate(
+                    input_ids=warmup_ids["input_ids"].to(device),
+                    attention_mask=warmup_ids["attention_mask"].to(device),
+                    max_new_tokens=args.max_new_tokens,
+                    do_sample=False,
+                    pad_token_id=tokenizer.pad_token_id,
+                )
+            if device == "cuda":
+                torch.cuda.synchronize()
 
-    scheduler = FIFOScheduler(args.batch_size)
-    submitted_at = time.perf_counter()
-    requests = [
-        Request(
-            request_id=f"{uuid.uuid4().hex[:8]}-{index}",
-            prompt="Large language model inference",
-            max_new_tokens=args.max_new_tokens,
-        )
-        for index in range(args.requests)
-    ]
-    scheduler.submit_many(requests)
-    batches = scheduler.drain()
-
-    rows: list[dict[str, object]] = []
-    batch_results: list[BatchResult] = []
-    completed_tokens = 0
-    benchmark_start = time.perf_counter()
-
-    for batch in batches:
-        if not batch:
-            continue
-        now = time.perf_counter()
-        queue_wait_ms = (now - submitted_at) * 1000
-        prompts = [request.prompt for request in batch]
-        encoded = tokenizer(prompts, return_tensors="pt", padding=True)
-        input_ids = encoded["input_ids"].to(device)
-        attention_mask = encoded["attention_mask"].to(device)
-
-        batch_start = time.perf_counter()
-        with torch.inference_mode():
-            output_ids = model.generate(
-                input_ids=input_ids,
-                attention_mask=attention_mask,
+        scheduler = FIFOScheduler(args.batch_size)
+        submitted_at = time.perf_counter()
+        requests = [
+            Request(
+                request_id=f"{uuid.uuid4().hex[:8]}-{index}",
+                prompt=sweep_prompt,
                 max_new_tokens=args.max_new_tokens,
-                do_sample=False,
-                pad_token_id=tokenizer.pad_token_id,
             )
-        if device == "cuda":
-            torch.cuda.synchronize()
-        batch_latency_ms = (time.perf_counter() - batch_start) * 1000
-        for request, sequence in zip(batch, output_ids):
-            completed_tokens += len(sequence) - input_ids.shape[1]
+            for index in range(args.requests)
+        ]
+        scheduler.submit_many(requests)
+        batches = scheduler.drain()
 
-        result = BatchResult(
-            batch_size=len(batch),
-            queue_wait_ms=queue_wait_ms,
-            batch_latency_ms=batch_latency_ms,
-            request_ids=tuple(request.request_id for request in batch),
-        )
-        batch_results.append(result)
+        rows: list[dict[str, object]] = []
+        batch_results: list[BatchResult] = []
+        completed_tokens = 0
+        benchmark_start = time.perf_counter()
 
-        rows.append(
-            {
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-                "experiment": "03_batching",
-                "model": args.model,
-                "device": device,
-                "batch_size": args.batch_size,
-                "requests": args.requests,
-                "actual_batch_size": len(batch),
-                "queue_wait_ms": queue_wait_ms,
-                "batch_latency_ms": batch_latency_ms,
-                "completed_tokens": completed_tokens,
-                "gpu_name": (
-                    torch.cuda.get_device_name(0)
-                    if device == "cuda"
-                    else None
-                ),
-            }
-        )
+        for batch in batches:
+            if not batch:
+                continue
+            now = time.perf_counter()
+            queue_wait_ms = (now - submitted_at) * 1000
+            prompts = [request.prompt for request in batch]
+            encoded = tokenizer(prompts, return_tensors="pt", padding=True)
+            input_ids = encoded["input_ids"].to(device)
+            attention_mask = encoded["attention_mask"].to(device)
 
-    benchmark_seconds = time.perf_counter() - benchmark_start
-    request_throughput = args.requests / benchmark_seconds
-    token_throughput = completed_tokens / benchmark_seconds
-    batch_latencies = [result.batch_latency_ms for result in batch_results]
+            batch_start = time.perf_counter()
+            with torch.inference_mode():
+                output_ids = model.generate(
+                    input_ids=input_ids,
+                    attention_mask=attention_mask,
+                    max_new_tokens=args.max_new_tokens,
+                    do_sample=False,
+                    pad_token_id=tokenizer.pad_token_id,
+                )
+            if device == "cuda":
+                torch.cuda.synchronize()
+            batch_latency_ms = (time.perf_counter() - batch_start) * 1000
+            for request, sequence in zip(batch, output_ids):
+                completed_tokens += len(sequence) - input_ids.shape[1]
 
-    def percentile(values: list[float], percentage: float) -> float:
-        ordered = sorted(values)
-        if not ordered:
-            return 0.0
-        position = (len(ordered) - 1) * percentage / 100
-        lower = int(position)
-        upper = min(lower + 1, len(ordered) - 1)
-        fraction = position - lower
-        return ordered[lower] + (ordered[upper] - ordered[lower]) * fraction
+            result = BatchResult(
+                batch_size=len(batch),
+                queue_wait_ms=queue_wait_ms,
+                batch_latency_ms=batch_latency_ms,
+                request_ids=tuple(request.request_id for request in batch),
+            )
+            batch_results.append(result)
 
-    summary = {
-        "batch_size": args.batch_size,
-        "requests": args.requests,
-        "completed_requests": args.requests,
-        "completed_tokens": completed_tokens,
-        "request_throughput_rps": request_throughput,
-        "token_throughput_tps": token_throughput,
-        "batch_latency_ms_p50": percentile(batch_latencies, 50),
-        "batch_latency_ms_p95": percentile(batch_latencies, 95),
-        "batch_latency_ms_p99": percentile(batch_latencies, 99),
-    }
-    append_scheduler_csv(args.csv, rows)
-    print(json.dumps(summary, indent=2))
+            rows.append(
+                {
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                    "experiment": "03_batching",
+                    "model": args.model,
+                    "device": device,
+                    "batch_size": args.batch_size,
+                    "requests": args.requests,
+                    "prompt_tokens": prompt_tokens,
+                    "max_new_tokens": args.max_new_tokens,
+                    "actual_batch_size": len(batch),
+                    "queue_wait_ms": queue_wait_ms,
+                    "batch_latency_ms": batch_latency_ms,
+                    "completed_tokens": completed_tokens,
+                    "gpu_name": (
+                        torch.cuda.get_device_name(0)
+                        if device == "cuda"
+                        else None
+                    ),
+                }
+            )
+
+        benchmark_seconds = time.perf_counter() - benchmark_start
+        request_throughput = args.requests / benchmark_seconds
+        token_throughput = completed_tokens / benchmark_seconds
+        batch_latencies = [result.batch_latency_ms for result in batch_results]
+
+        def percentile(values: list[float], percentage: float) -> float:
+            ordered = sorted(values)
+            if not ordered:
+                return 0.0
+            position = (len(ordered) - 1) * percentage / 100
+            lower = int(position)
+            upper = min(lower + 1, len(ordered) - 1)
+            fraction = position - lower
+            return ordered[lower] + (ordered[upper] - ordered[lower]) * fraction
+
+        summary = {
+            "prompt_tokens_target": prompt_count,
+            "prompt_tokens": prompt_tokens,
+            "batch_size": args.batch_size,
+            "requests": args.requests,
+            "completed_requests": args.requests,
+            "completed_tokens": completed_tokens,
+            "request_throughput_rps": request_throughput,
+            "token_throughput_tps": token_throughput,
+            "batch_latency_ms_p50": percentile(batch_latencies, 50),
+            "batch_latency_ms_p95": percentile(batch_latencies, 95),
+            "batch_latency_ms_p99": percentile(batch_latencies, 99),
+        }
+        append_scheduler_csv(args.csv, rows)
+        print(json.dumps(summary, indent=2))
 
 
 if __name__ == "__main__":

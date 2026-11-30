@@ -208,6 +208,12 @@ def main() -> None:
         type=Path,
         default=Path("results/02_kv_cache/runs.csv"),
     )
+    parser.add_argument(
+        "--prompt-token-counts",
+        type=str,
+        default=None,
+        help="Comma-separated prompt token targets, for example: 32,512",
+    )
     args = parser.parse_args()
 
     if args.warmup < 0:
@@ -220,59 +226,74 @@ def main() -> None:
     benchmark = KVCacheBenchmark(args.model, args.device)
     modes = (True, False) if args.mode == "both" else ((True,) if args.mode == "on" else (False,))
 
-    for use_cache in modes:
-        label = "on" if use_cache else "off"
-        for index in range(args.warmup):
-            benchmark.generate(args.prompt, args.max_new_tokens, use_cache)
-            print(f"Warm-up cache={label} {index + 1}/{args.warmup} complete")
+    prompt_counts = (
+        [int(value.strip()) for value in args.prompt_token_counts.split(",")]
+        if args.prompt_token_counts
+        else [None]
+    )
+    if any(count < 1 for count in prompt_counts if count is not None):
+        parser.error("prompt token counts must be at least 1")
 
-        measured: list[KVCacheMetrics] = []
-        for repeat in range(1, args.runs + 1):
-            text, metrics = benchmark.generate(
-                args.prompt,
-                args.max_new_tokens,
-                use_cache,
-            )
-            measured.append(metrics)
-            append_benchmark_csv(
-                args.csv,
-                metrics,
-                experiment="02_kv_cache",
-                repeat=repeat,
-            )
-            print(text)
-            print(json.dumps(asdict(metrics), indent=2))
+    for prompt_count in prompt_counts:
+        sweep_prompt = args.prompt
+        if prompt_count is not None:
+            while len(benchmark.tokenizer(sweep_prompt)["input_ids"]) < prompt_count:
+                sweep_prompt += " large language model inference"
 
-        if len(measured) > 1:
-            ttft = [item.ttft_ms for item in measured]
-            tpot = [item.tpot_ms for item in measured]
-            e2e = [item.end_to_end_ms for item in measured]
-            print(
-                json.dumps(
-                    {
-                        "cache": label,
-                        "summary": {
-                            "runs": len(measured),
-                            "ttft_ms": {
-                                "p50": percentile(ttft, 50),
-                                "p95": percentile(ttft, 95),
-                                "p99": percentile(ttft, 99),
-                            },
-                            "tpot_ms": {
-                                "p50": percentile(tpot, 50),
-                                "p95": percentile(tpot, 95),
-                                "p99": percentile(tpot, 99),
-                            },
-                            "end_to_end_ms": {
-                                "p50": percentile(e2e, 50),
-                                "p95": percentile(e2e, 95),
-                                "p99": percentile(e2e, 99),
+        for use_cache in modes:
+            label = "on" if use_cache else "off"
+            for index in range(args.warmup):
+                benchmark.generate(sweep_prompt, args.max_new_tokens, use_cache)
+                print(f"Warm-up cache={label} {index + 1}/{args.warmup} complete")
+
+            measured: list[KVCacheMetrics] = []
+            for repeat in range(1, args.runs + 1):
+                text, metrics = benchmark.generate(
+                    sweep_prompt,
+                    args.max_new_tokens,
+                    use_cache,
+                )
+                measured.append(metrics)
+                append_benchmark_csv(
+                    args.csv,
+                    metrics,
+                    experiment="02_kv_cache",
+                    repeat=repeat,
+                )
+                print(text)
+                print(json.dumps(asdict(metrics), indent=2))
+
+            if len(measured) > 1:
+                ttft = [item.ttft_ms for item in measured]
+                tpot = [item.tpot_ms for item in measured]
+                e2e = [item.end_to_end_ms for item in measured]
+                print(
+                    json.dumps(
+                        {
+                            "prompt_tokens_target": prompt_count,
+                            "cache": label,
+                            "summary": {
+                                "runs": len(measured),
+                                "ttft_ms": {
+                                    "p50": percentile(ttft, 50),
+                                    "p95": percentile(ttft, 95),
+                                    "p99": percentile(ttft, 99),
+                                },
+                                "tpot_ms": {
+                                    "p50": percentile(tpot, 50),
+                                    "p95": percentile(tpot, 95),
+                                    "p99": percentile(tpot, 99),
+                                },
+                                "end_to_end_ms": {
+                                    "p50": percentile(e2e, 50),
+                                    "p95": percentile(e2e, 95),
+                                    "p99": percentile(e2e, 99),
+                                },
                             },
                         },
-                    },
-                    indent=2,
+                        indent=2,
+                    )
                 )
-            )
 
 
 if __name__ == "__main__":

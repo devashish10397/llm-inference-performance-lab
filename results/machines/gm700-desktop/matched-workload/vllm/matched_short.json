@@ -1,0 +1,41 @@
+{
+  "metadata": {
+    "name": "gm700-matched-short"
+  },
+  "spec": {
+    "backend": {
+      "kind": "openai_http",
+      "target": "http://127.0.0.1:8000",
+      "model": "openai-community/gpt2",
+      "request_format": "/v1/completions"
+    },
+    "profile": {
+      "kind": "concurrent",
+      "streams": [1, 2, 4]
+    },
+    "data": [
+      {
+        "kind": "synthetic_text",
+        "prompt_tokens": 32,
+        "output_tokens": 32
+      }
+    ],
+    "constraints": [
+      {
+        "kind": "max_duration",
+        "seconds": 60
+      }
+    ],
+    "outputs": [
+      {
+        "kind": "json",
+        "path": "/mnt/c/Users/devis/Downloads/repos/llm-inference-performance-lab/results/machines/gm700-desktop/matched-workload/vllm/short_benchmarks.json"
+      },
+      {
+        "kind": "csv",
+        "path": "/mnt/c/Users/devis/Downloads/repos/llm-inference-performance-lab/results/machines/gm700-desktop/matched-workload/vllm/short_benchmarks.csv"
+      }
+    ]
+  },
+  "benchmarks": []
+}

@@ -9,6 +9,7 @@ from src.inference.minimal_decoder import GenerationMetrics
 from src.inference.kv_cache import estimate_kv_cache_bytes
 from src.serving.scheduler import FIFOScheduler, Request
 from src.analysis.plot_results import plot_kv_cache, plot_batching, plot_vllm
+from src.analysis.matched_workload import build_fit_matrix, generate_matched_workload
 
 
 def test_percentile_interpolation() -> None:
@@ -131,3 +132,125 @@ def test_vllm_chart_helper(tmp_path: Path) -> None:
     )
     charts = plot_vllm(benchmark_json, tmp_path / "charts")
     assert all(chart.exists() for chart in charts)
+
+
+def _write_matched_workload_fixture(root: Path) -> None:
+    import json
+
+    (root / "hardware.json").write_text(
+        json.dumps(
+            {
+                "gpu": "Test GPU",
+                "gpu_vram_gib": 16.0,
+                "cpu": "Test CPU",
+                "ram_gib": 32.0,
+                "os": "Test OS",
+                "os_version": "1.0",
+                "nvidia_driver": "1.0",
+                "compute_capability": "1.0",
+                "software": {},
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    direct_dir = root / "matched-workload" / "direct"
+    direct_dir.mkdir(parents=True)
+    (direct_dir / "runs.csv").write_text(
+        "prompt_tokens,prefill_ms,tpot_ms,throughput_tokens_per_second\n"
+        "32,7,5,170\n"
+        "32,8,6,160\n"
+        "512,9,6,150\n"
+        "512,10,6,140\n",
+        encoding="utf-8",
+    )
+
+    vllm_dir = root / "matched-workload" / "vllm"
+    vllm_dir.mkdir(parents=True)
+    for workload, prompt_tokens, ttft in (("short", 32, 9.0), ("long", 512, 12.0)):
+        (vllm_dir / f"{workload}_benchmarks.json").write_text(
+            json.dumps(
+                {
+                    "benchmarks": [
+                        {
+                            "config": {"strategy": {"streams": 1}},
+                            "warnings": [],
+                            "metrics": {
+                                "request_totals": {
+                                    "successful": 100,
+                                    "errored": 0,
+                                    "incomplete": 0,
+                                },
+                                "time_to_first_token_ms": {
+                                    "successful": {
+                                        "median": ttft,
+                                        "percentiles": {"p95": ttft + 1},
+                                    }
+                                },
+                                "time_per_output_token_ms": {
+                                    "successful": {
+                                        "median": 1.5,
+                                        "percentiles": {"p95": 1.8},
+                                    }
+                                },
+                                "output_tokens_per_second": {
+                                    "successful": {"mean": 700.0}
+                                },
+                            },
+                        }
+                    ]
+                }
+            ),
+            encoding="utf-8",
+        )
+
+
+def test_generate_matched_workload(tmp_path: Path) -> None:
+    import json
+
+    root = tmp_path / "gm700-desktop"
+    root.mkdir()
+    _write_matched_workload_fixture(root)
+    hardware = json.loads((root / "hardware.json").read_text(encoding="utf-8"))
+
+    summary = generate_matched_workload(root, hardware)
+
+    assert (root / "matched-workload" / "summary.csv").exists()
+    assert (root / "matched-workload" / "prefill_scaling.png").exists()
+    assert (root / "matched-workload" / "decode_scaling.png").exists()
+
+    direct_short = summary[
+        (summary["path"] == "direct_decode") & (summary["workload"] == "short")
+    ].iloc[0]
+    assert direct_short["prefill_or_ttft_p50_ms"] == 7.5
+    assert direct_short["errored"] == 0
+
+    vllm_long = summary[
+        (summary["path"] == "vllm_served") & (summary["workload"] == "long")
+    ].iloc[0]
+    assert vllm_long["prefill_or_ttft_p50_ms"] == 12.0
+
+
+def test_build_fit_matrix_marks_attempted_and_not_attempted(tmp_path: Path) -> None:
+    import json
+
+    machines_root = tmp_path / "machines"
+    machines_root.mkdir()
+    attempted = machines_root / "gm700-desktop"
+    attempted.mkdir()
+    _write_matched_workload_fixture(attempted)
+    hardware = json.loads((attempted / "hardware.json").read_text(encoding="utf-8"))
+    generate_matched_workload(attempted, hardware)
+
+    not_attempted = machines_root / "rtx3050ti-laptop"
+    not_attempted.mkdir()
+
+    matrix = build_fit_matrix(machines_root, ["gm700-desktop", "rtx3050ti-laptop"])
+
+    assert len(matrix) == 8
+    desktop_statuses = matrix[matrix["machine"] == "gm700-desktop"]["status"]
+    assert (desktop_statuses == "OK").all()
+
+    laptop_rows = matrix[matrix["machine"] == "rtx3050ti-laptop"]
+    assert (laptop_rows["status"] == "NOT_ATTEMPTED").all()
+    assert laptop_rows["notes"].str.contains("kv_cache|guidellm run").all()
