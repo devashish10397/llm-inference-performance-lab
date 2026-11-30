@@ -98,8 +98,8 @@ direct decode and vLLM serving on the same SHORT (32/32) and LONG (512/32)
 prompt/output pairs and separates prefill/TTFT from decode/TPOT in the
 results. See
 [`matched-workload/README.md`](matched-workload/README.md) and the
-["Matched workload (Part 2)"](../../combined-final-report.md#matched-workload-part-2-prefill-vs-decode)
-section of the combined report for the full writeup.
+["Part 2 matched-workload report"](../../part-2-matched-workloads.md)
+for the full writeup.
 
 ## Temperature and Power
 

@@ -174,8 +174,11 @@ python src/serving/scheduler.py --device cuda --warmup 1 --requests 8 --batch-si
 
 ## Results and Remaining Work
 
-The complete two-machine report is in
-[combined-final-report.md](results/combined-final-report.md).
+The benchmark reports are separated by experiment stage:
+
+- [Part 1: original two-machine benchmark results](results/part-1-results.md)
+- [Part 2: matched workload and prefill/decode results](results/part-2-matched-workloads.md)
+- [Combined report index](results/combined-final-report.md)
 
 Completed:
 - Phase 01 baseline decoder and GPT-2 smoke/latency measurements
@@ -196,9 +199,9 @@ Remaining:
 - Quantized 0.5B/1B model experiments within VRAM limits
 - Blog-ready article draft and publication review
 
-See [vLLM serving results](docs/04_vllm_results.md) for the completed concurrency experiment, and the
-["Matched workload (Part 2)"](results/combined-final-report.md#matched-workload-part-2-prefill-vs-decode)
-section of the combined report for the prefill-vs-decode comparison and fit matrix.
+See [vLLM serving results](docs/04_vllm_results.md) for the completed Part 1
+concurrency experiment, and [Part 2](results/part-2-matched-workloads.md)
+for the prefill-versus-decode comparison and fit matrix.
 
 ## Machine Benchmark Results
 
