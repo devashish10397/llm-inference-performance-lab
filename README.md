@@ -192,13 +192,15 @@ Completed:
   degradation observed
 - P95/P99 methodology-consistency audit for direct, KV-cache, batching,
   original vLLM and Part 2 workloads
+- GM700 60-second CPU/RAM/GPU/power profile with explicit GPU efficiency;
+  calibrated acoustic noise remains not captured
 - Part 2: matched short/long prompt workload comparing direct decode and vLLM
   serving with an explicit fit matrix (GM700 desktop; see below)
 
 Remaining:
 - Phase 05 MLC LLM CUDA runtime, quantization and direct runtime comparison
 - MLC LLM is blocked on RTX 5060 Ti/WSL2: both CUDA 12.8/13.0 wheel imports and the source build failed or segfaulted
-- CPU/RAM, power-efficiency and noise profiling
+- Calibrated laptop/desktop acoustic noise profiling
 - Quantized 0.5B/1B model experiments within VRAM limits
 - Blog-ready article draft and publication review
 

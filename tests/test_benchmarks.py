@@ -12,6 +12,7 @@ from src.analysis.plot_results import plot_kv_cache, plot_batching, plot_vllm
 from src.analysis.matched_workload import build_fit_matrix, generate_matched_workload
 from src.analysis.sustained_thermal import parse_nvidia_smi_row, summarize
 from src.analysis.methodology_audit import generate_audit, vllm_original_rows
+from src.analysis.resource_profile import summarize_profile
 from src.analysis.machine_results import hardware_label
 
 
@@ -376,3 +377,25 @@ def test_vllm_original_rows_normalize_median_column_names(tmp_path: Path) -> Non
     assert rows[0]["ttft_p50_ms"] == 43.74
     assert rows[0]["tpot_p50_ms"] == 16.11
     assert rows[1]["ttft_p50_ms"] == 77.25
+
+
+def test_summarize_resource_profile(tmp_path: Path) -> None:
+    profile = tmp_path / "resources.csv"
+    profile.write_text(
+        "timestamp,cpu_percent,cpu_percent_per_core,ram_used_mib,"
+        "ram_available_mib,ram_percent,temperature_c,power_draw_w,"
+        "utilization_gpu_pct,utilization_memory_pct,graphics_clock_mhz,"
+        "memory_used_mib,memory_total_mib\n"
+        "2026-11-30T20:00:00Z,20,[],16000,16000,50,45,50,60,13,2750,1900,16311\n"
+        "2026-11-30T20:00:01Z,30,[],17000,15000,54,46,60,70,14,2760,2000,16311\n",
+        encoding="utf-8",
+    )
+
+    summary = summarize_profile(profile, 100.0, 10, 60)
+
+    assert summary["cpu"]["percent_mean"] == 25
+    assert summary["ram"]["used_mib_median"] == 16500
+    assert summary["gpu"]["temperature_c_max"] == 46
+    assert summary["power_efficiency"]["mean_gpu_power_w"] == 55
+    assert summary["power_efficiency"]["output_tokens_per_second_per_gpu_watt"] > 1.8
+    assert summary["noise"]["captured"] is False

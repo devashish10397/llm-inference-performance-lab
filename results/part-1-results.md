@@ -110,6 +110,23 @@ P95 193.477 ms and P99 202.477 ms. Baseline P50 was 189.425 ms and post-run P50
 was 187.709 ms, so there was no sustained degradation (-0.77% versus baseline).
 Full desktop artifacts: [GM700 thermal test](machines/gm700-desktop/thermal/README.md).
 
+## Resource and power efficiency
+
+A 60-second desktop run with a 512-token prompt and 32 output tokens reached
+167.433 output tokens/s. Mean CPU utilization was 17.08%, P95 CPU utilization
+was 20.38%, and mean system RAM use was 16.86 GiB. GPU utilization averaged
+37.12%, GPU memory stayed at 1907-1922 MiB, and mean GPU board power was
+48.666 W.
+
+Measured GPU efficiency was 3.440 output tokens/s per GPU watt, or 3440.432
+output tokens/kJ. These figures are workload-specific and should not be
+interpreted as system-wall-power efficiency. Full desktop artifacts:
+[GM700 resource profile](machines/gm700-desktop/resource-profile/README.md).
+
+Acoustic noise was not captured because a calibrated microphone or SPL meter
+was not used. Fan noise should remain `n/c` until a controlled dB(A)
+measurement is available.
+
 ## Conclusion
 
 The RTX 3050 Ti is usable for learning LLM inference internals and produces clear optimization signals. Fixed batching, KV-cache and vLLM concurrency improved laptop throughput and latency.

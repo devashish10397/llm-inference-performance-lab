@@ -133,6 +133,25 @@ The five-minute run showed no thermal degradation signal; sustained P50 was
 slightly better than baseline and post-run P50 remained stable. Full details:
 [thermal/README.md](thermal/README.md).
 
+## Resource and Power Profile
+
+A 60-second 512-prompt/32-output KV-cache-on run measured:
+
+| Metric | Result |
+|---|---:|
+| Throughput | 167.433 output tok/s |
+| CPU mean/P95/max | 17.08 / 20.38 / 22.00% |
+| RAM mean/peak | 16.855 / 17.006 GiB |
+| GPU utilization mean/max | 37.12 / 40.00% |
+| GPU temperature mean/max | 41.38 / 45.86 C |
+| GPU VRAM median/peak | 1907 / 1922 MiB |
+| Mean GPU power | 48.666 W |
+| Efficiency | 3.440 output tok/s/GPU W |
+
+No calibrated acoustic measurement was captured, so fan noise is explicitly
+marked `not captured`. Full details:
+[resource-profile/README.md](resource-profile/README.md).
+
 ## Contents
 
 - `baseline/`: direct PyTorch raw and summary measurements and charts.
@@ -144,6 +163,8 @@ slightly better than baseline and post-run P50 remained stable. Full details:
   direct decode and vLLM serving, with a fit matrix.
 - `thermal/`: five-minute sustained GPT-2 test, latency, NVIDIA-SMI telemetry
   and summary chart.
+- `resource-profile/`: 60-second CPU/RAM/GPU/power profile and efficiency
+  calculation.
 
 ## Limitations
 
