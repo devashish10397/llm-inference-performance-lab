@@ -80,9 +80,17 @@ The original vLLM workloads used the same GPT-2 model, FP16 precision, `/v1/comp
 | Machine | Temperature range | Power range | Sustained state |
 |---|---:|---:|---|
 | RTX 3050 Ti Laptop | 91-97 C | 19.16-24.10 W | 210 MHz graphics clock |
-| RTX 5060 Ti Desktop | 37.18-44.18 C | 6.01-50.78 W | No sustained thermal test |
+| RTX 5060 Ti Desktop | 38.36-58.96 C | 45.86-53.44 W | 2737-2760 MHz sustained |
 
-The laptop's thermal result was the clearest performance limitation: after warming, it remained at 210 MHz and sustained P50 end-to-end latency increased 45.21% versus the short baseline.
+The laptop's thermal result was a clear performance limitation: after warming,
+it remained at 210 MHz and sustained P50 end-to-end latency increased 45.21%
+versus the short baseline.
+
+The desktop completed a separate 300-second KV-cache-on GPT-2 test with a
+512-token prompt and 32 output tokens. It reached 1576 requests, P50 187.966 ms,
+P95 193.477 ms and P99 202.477 ms. Baseline P50 was 189.425 ms and post-run P50
+was 187.709 ms, so there was no sustained degradation (-0.77% versus baseline).
+Full desktop artifacts: [GM700 thermal test](machines/gm700-desktop/thermal/README.md).
 
 ## Conclusion
 

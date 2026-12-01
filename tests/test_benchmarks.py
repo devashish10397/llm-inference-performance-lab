@@ -10,6 +10,7 @@ from src.inference.kv_cache import estimate_kv_cache_bytes
 from src.serving.scheduler import FIFOScheduler, Request
 from src.analysis.plot_results import plot_kv_cache, plot_batching, plot_vllm
 from src.analysis.matched_workload import build_fit_matrix, generate_matched_workload
+from src.analysis.sustained_thermal import parse_nvidia_smi_row, summarize
 from src.analysis.machine_results import hardware_label
 
 
@@ -297,3 +298,40 @@ def test_build_fit_matrix_records_incomplete_requests(tmp_path: Path) -> None:
 
     assert (vllm_rows["status"] == "PARTIAL_INCOMPLETE").all()
     assert vllm_rows["notes"].str.contains("incomplete=1").all()
+
+
+def test_parse_nvidia_smi_row() -> None:
+    row = parse_nvidia_smi_row(
+        "2026/11/30 18:00:00.000, 45, 80.5, 180.0, 70, 30, 2200, 14001, 1200, 16311"
+    )
+    assert row is not None
+    assert row["temperature_c"] == 45
+    assert row["power_draw_w"] == 80.5
+    assert row["graphics_clock_mhz"] == 2200
+
+
+def test_summarize_sustained_latency(tmp_path: Path) -> None:
+    latency = tmp_path / "latency.csv"
+    latency.write_text(
+        "timestamp,phase,elapsed_seconds,prompt_tokens,output_tokens,prefill_ms,"
+        "ttft_ms,tpot_ms,end_to_end_ms,throughput_tokens_per_second\n"
+        "2026-11-30T18:00:00Z,baseline,0,512,32,8,9,6,200,160\n"
+        "2026-11-30T18:00:01Z,sustained,1,512,32,8,9,6,220,145\n"
+        "2026-11-30T18:00:02Z,sustained,2,512,32,8,9,6,240,133\n",
+        encoding="utf-8",
+    )
+    telemetry = tmp_path / "gpu_telemetry.csv"
+    telemetry.write_text(
+        "timestamp,temperature_c,power_draw_w,power_limit_w,"
+        "utilization_gpu_pct,utilization_memory_pct,graphics_clock_mhz,"
+        "memory_clock_mhz,memory_used_mib,memory_total_mib\n"
+        "2026/11/30 18:00:00,45,80,180,70,30,2200,14001,1200,16311\n",
+        encoding="utf-8",
+    )
+
+    summary = summarize(latency, telemetry, 300)
+
+    assert summary["duration_seconds"] == 300
+    assert summary["requests"] == 2
+    assert summary["latency"]["p50_ms"] == 230
+    assert summary["temperature_c"]["max"] == 45

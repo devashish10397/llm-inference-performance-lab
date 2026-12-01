@@ -112,6 +112,27 @@ The laptop reached much higher temperatures during the KV-cache sweep. The
 desktop measured a wider power range, but the full-power and thermal limits
 were different, so these readings should be treated as observational.
 
+## Sustained Thermal Test
+
+The desktop completed a 300-second, KV-cache-on GPT-2 run with a 512-token
+prompt and 32 output tokens.
+
+| Metric | Result |
+|---|---:|
+| Sustained P50 | 187.966 ms |
+| Sustained P95/P99 | 193.477 / 202.477 ms |
+| Baseline P50 | 189.425 ms |
+| Post-run P50 | 187.709 ms |
+| Sustained vs baseline | -0.77% |
+| Temperature | 38.36-58.96 C |
+| Power | 45.86-53.44 W |
+| Graphics clock | 2737-2760 MHz |
+| Peak VRAM | 1935 MiB |
+
+The five-minute run showed no thermal degradation signal; sustained P50 was
+slightly better than baseline and post-run P50 remained stable. Full details:
+[thermal/README.md](thermal/README.md).
+
 ## Contents
 
 - `baseline/`: direct PyTorch raw and summary measurements and charts.
@@ -121,6 +142,8 @@ were different, so these readings should be treated as observational.
 - `comparison/`: matched cross-machine normalized summary and chart.
 - `matched-workload/`: Part 2 matched SHORT/LONG prompt comparison between
   direct decode and vLLM serving, with a fit matrix.
+- `thermal/`: five-minute sustained GPT-2 test, latency, NVIDIA-SMI telemetry
+  and summary chart.
 
 ## Limitations
 

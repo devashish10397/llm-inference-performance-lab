@@ -1,0 +1,39 @@
+{
+  "duration_seconds": 300.09274450002704,
+  "requests": 1576,
+  "latency": {
+    "p50_ms": 187.96645000111312,
+    "p95_ms": 193.47662504878826,
+    "p99_ms": 202.4766750400886,
+    "mean_ms": 188.51501046853355,
+    "cv_pct": 1.8095285544350495
+  },
+  "baseline": {
+    "p50_ms": 189.42489998880774,
+    "runs": 5
+  },
+  "post": {
+    "p50_ms": 187.70930008031428,
+    "runs": 5
+  },
+  "sustained_vs_baseline_pct": -0.7699357306145044,
+  "telemetry_samples": 287,
+  "temperature_c": {
+    "min": 38.36,
+    "median": 49.62,
+    "max": 58.96
+  },
+  "power_draw_w": {
+    "min": 45.86,
+    "median": 50.57,
+    "max": 53.44
+  },
+  "graphics_clock_mhz": {
+    "min": 2737.0,
+    "median": 2745.0,
+    "max": 2760.0,
+    "first_30s_mean": 2756.9333333333334,
+    "last_30s_mean": 2749.4333333333334
+  },
+  "peak_vram_used_mib": 1935.0
+}
