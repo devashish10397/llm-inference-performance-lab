@@ -54,6 +54,24 @@ The vLLM ratios are not controlled runtime comparisons because the laptop and de
 
 The original vLLM workloads used the same GPT-2 model, FP16 precision, `/v1/completions` endpoint, 128 prompt tokens, 32 output tokens and 120-second concurrency runs.
 
+## Prompt and tail-latency consistency
+
+The machine-readable [methodology-consistency audit](machines/methodology-consistency.csv)
+and [Markdown report](machines/methodology-consistency.md) separate captured
+values from not-captured values instead of inferring tail metrics across
+different workloads.
+
+- Direct baseline and KV-cache runs captured P50/P95/P99 TTFT, TPOT and
+  end-to-end latency.
+- Fixed-batching runs captured batch-latency P50/P95/P99, but did not capture
+  per-request TTFT/TPOT.
+- The original vLLM runs used 128 prompt tokens and 32 output tokens; TTFT P50
+  and P95 are available, while P99 is not consistently captured.
+- Part 2 captured 32/32 and 512/32 matched workloads with P50/P95 TTFT and
+  TPOT. Its P99 values remain not captured.
+- All mismatches are reported as `n/c` (not captured), rather than assumed
+  equal to P95 or copied from another prompt length.
+
 | Machine | vLLM | vLLM Torch | vLLM CUDA | NVIDIA driver |
 |---|---|---|---|---:|
 | RTX 3050 Ti Laptop | 0.8.5.post1 | 2.6.0+cu124 | 12.4 | 560.94 |

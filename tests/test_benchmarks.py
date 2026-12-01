@@ -11,6 +11,7 @@ from src.serving.scheduler import FIFOScheduler, Request
 from src.analysis.plot_results import plot_kv_cache, plot_batching, plot_vllm
 from src.analysis.matched_workload import build_fit_matrix, generate_matched_workload
 from src.analysis.sustained_thermal import parse_nvidia_smi_row, summarize
+from src.analysis.methodology_audit import generate_audit, vllm_original_rows
 from src.analysis.machine_results import hardware_label
 
 
@@ -335,3 +336,43 @@ def test_summarize_sustained_latency(tmp_path: Path) -> None:
     assert summary["requests"] == 2
     assert summary["latency"]["p50_ms"] == 230
     assert summary["temperature_c"]["max"] == 45
+
+
+def test_generate_methodology_audit(tmp_path: Path) -> None:
+    machines = tmp_path / "machines"
+    desktop = machines / "gm700-desktop"
+    desktop.mkdir(parents=True)
+    (desktop / "baseline").mkdir()
+    (desktop / "baseline" / "runs.csv").write_text(
+        "prompt_tokens,generated_tokens,ttft_ms,tpot_ms,end_to_end_ms\n"
+        "4,32,6,5,180\n"
+        "4,32,7,6,190\n",
+        encoding="utf-8",
+    )
+
+    audit = generate_audit(machines)
+
+    assert len(audit) == 1
+    row = audit.iloc[0]
+    assert row["machine"] == "gm700-desktop"
+    assert row["experiment"] == "direct"
+    assert row["prompt_tokens"] == 4
+    assert row["output_tokens"] == 32
+    assert row["ttft_p50_ms"] == 6.5
+
+
+def test_vllm_original_rows_normalize_median_column_names(tmp_path: Path) -> None:
+    root = tmp_path / "rtx3050ti-laptop"
+    (root / "vllm").mkdir(parents=True)
+    (root / "vllm" / "summary.csv").write_text(
+        "concurrency,ttft_median_ms,tpot_median_ms\n"
+        "1,43.74,16.11\n"
+        "2,77.25,25.03\n",
+        encoding="utf-8",
+    )
+
+    rows = vllm_original_rows(root)
+
+    assert rows[0]["ttft_p50_ms"] == 43.74
+    assert rows[0]["tpot_p50_ms"] == 16.11
+    assert rows[1]["ttft_p50_ms"] == 77.25

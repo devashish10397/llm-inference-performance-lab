@@ -36,6 +36,8 @@ Implementation and reproduction details are in [matched-workload/README.md](mach
 | rtx3050ti-laptop | vllm_served | long | PARTIAL_INCOMPLETE | Concurrency 1/2/4, 299 successful, zero errors, 7 timed-cutoff incomplete |
 
 The full machine/path/workload matrix is in [matched-workload-fit-matrix.csv](machines/matched-workload-fit-matrix.csv).
+The normalized P50/P95/P99 coverage audit is in
+[methodology-consistency.csv](machines/methodology-consistency.csv).
 
 ## Desktop prefill and decode results
 
