@@ -1,9 +1,9 @@
 machine,path,workload,prompt_tokens,output_tokens,status,concurrency_levels,notes
-gm700-desktop,direct_decode,short,32,32,OK,1,"Single in-flight request, KV-cache on, PyTorch eager decode."
-gm700-desktop,direct_decode,long,512,32,OK,1,"Single in-flight request, KV-cache on, PyTorch eager decode."
-gm700-desktop,vllm_served,short,32,32,OK,"1,2,4",This means that the benchmark was likely bottlenecked by the data generation.
-gm700-desktop,vllm_served,long,512,32,OK,"1,2,4",This means that the benchmark was likely bottlenecked by the data generation.
-rtx3050ti-laptop,direct_decode,short,32,32,NOT_ATTEMPTED,,"python -m src.inference.kv_cache --prompt-token-counts 32,512 --max-new-tokens 32 --warmup 1 --runs 5 --mode on --csv results/machines/rtx3050ti-laptop/matched-workload/direct/runs.csv"
-rtx3050ti-laptop,direct_decode,long,512,32,NOT_ATTEMPTED,,"python -m src.inference.kv_cache --prompt-token-counts 32,512 --max-new-tokens 32 --warmup 1 --runs 5 --mode on --csv results/machines/rtx3050ti-laptop/matched-workload/direct/runs.csv"
-rtx3050ti-laptop,vllm_served,short,32,32,NOT_ATTEMPTED,,guidellm run --scenario results/machines/rtx3050ti-laptop/matched-workload/vllm/matched_short.json --disable-console-interactive
-rtx3050ti-laptop,vllm_served,long,512,32,NOT_ATTEMPTED,,guidellm run --scenario results/machines/rtx3050ti-laptop/matched-workload/vllm/matched_long.json --disable-console-interactive
+gm700-desktop,direct_decode,short,32,32,OK,1,"successful=5, errored=0, incomplete=0; Single in-flight request, KV-cache on, PyTorch eager decode."
+gm700-desktop,direct_decode,long,512,32,OK,1,"successful=5, errored=0, incomplete=0; Single in-flight request, KV-cache on, PyTorch eager decode."
+gm700-desktop,vllm_served,short,32,32,PARTIAL_INCOMPLETE,"1,2,4","successful=7869, errored=0, incomplete=2; This means that the benchmark was likely bottlenecked by the data generation."
+gm700-desktop,vllm_served,long,512,32,PARTIAL_INCOMPLETE,"1,2,4","successful=7130, errored=0, incomplete=1; This means that the benchmark was likely bottlenecked by the data generation."
+rtx3050ti-laptop,direct_decode,short,32,32,OK,1,"successful=5, errored=0, incomplete=0; Single in-flight request, KV-cache on, PyTorch eager decode."
+rtx3050ti-laptop,direct_decode,long,512,32,OK,1,"successful=5, errored=0, incomplete=0; Single in-flight request, KV-cache on, PyTorch eager decode."
+rtx3050ti-laptop,vllm_served,short,32,32,PARTIAL_INCOMPLETE,"1,2,4","successful=471, errored=0, incomplete=7; This means that the benchmark was likely bottlenecked by the data generation."
+rtx3050ti-laptop,vllm_served,long,512,32,PARTIAL_INCOMPLETE,"1,2,4","successful=299, errored=0, incomplete=7"

@@ -10,6 +10,7 @@ from src.inference.kv_cache import estimate_kv_cache_bytes
 from src.serving.scheduler import FIFOScheduler, Request
 from src.analysis.plot_results import plot_kv_cache, plot_batching, plot_vllm
 from src.analysis.matched_workload import build_fit_matrix, generate_matched_workload
+from src.analysis.machine_results import hardware_label
 
 
 def test_percentile_interpolation() -> None:
@@ -231,6 +232,25 @@ def test_generate_matched_workload(tmp_path: Path) -> None:
     assert vllm_long["prefill_or_ttft_p50_ms"] == 12.0
 
 
+def test_hardware_label_supports_laptop_metadata_schema() -> None:
+    label = hardware_label({
+        "gpu": "NVIDIA GeForce RTX 3050 Ti Laptop GPU",
+        "gpu_vram_mib": 4095.5,
+        "compute_capability": "8.6",
+        "cpu": "AMD Ryzen 9 5900HS",
+        "ram_gib": 15.41,
+        "os": "Microsoft Windows 11 Home",
+        "nvidia_driver": "560.94",
+        "windows_cuda_runtime": "12.6",
+        "windows_pytorch": "2.14.1+cu126",
+        "vllm": "0.8.5.post1",
+        "guidellm": "0.8.1",
+    })
+
+    assert "4.00 GiB" in label
+    assert "12.6/2.14.1+cu126" in label
+
+
 def test_build_fit_matrix_marks_attempted_and_not_attempted(tmp_path: Path) -> None:
     import json
 
@@ -254,3 +274,26 @@ def test_build_fit_matrix_marks_attempted_and_not_attempted(tmp_path: Path) -> N
     laptop_rows = matrix[matrix["machine"] == "rtx3050ti-laptop"]
     assert (laptop_rows["status"] == "NOT_ATTEMPTED").all()
     assert laptop_rows["notes"].str.contains("kv_cache|guidellm run").all()
+
+
+def test_build_fit_matrix_records_incomplete_requests(tmp_path: Path) -> None:
+    import json
+
+    machines_root = tmp_path / "machines"
+    machines_root.mkdir()
+    root = machines_root / "rtx3050ti-laptop"
+    root.mkdir()
+    _write_matched_workload_fixture(root)
+    hardware = json.loads((root / "hardware.json").read_text(encoding="utf-8"))
+
+    summary = generate_matched_workload(root, hardware)
+    summary.loc[
+        summary["path"] == "vllm_served", "incomplete"
+    ] = 1
+    summary.to_csv(root / "matched-workload" / "summary.csv", index=False)
+
+    matrix = build_fit_matrix(machines_root, ["rtx3050ti-laptop"])
+    vllm_rows = matrix[matrix["path"] == "vllm_served"]
+
+    assert (vllm_rows["status"] == "PARTIAL_INCOMPLETE").all()
+    assert vllm_rows["notes"].str.contains("incomplete=1").all()

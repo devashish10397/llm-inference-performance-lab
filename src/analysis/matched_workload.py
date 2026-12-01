@@ -180,15 +180,26 @@ def build_fit_matrix(machines_root: Path, machine_names: list[str]) -> pd.DataFr
                     concurrency_levels = ""
                     notes = REPRO_COMMANDS[path].format(machine=machine, workload=workload)
                 else:
+                    successful_total = int(cell["successful"].sum())
                     errored_total = int(cell["errored"].sum())
-                    status = "OK" if errored_total == 0 else "PARTIAL_ERRORS"
+                    incomplete_total = int(cell["incomplete"].sum())
+                    if errored_total:
+                        status = "PARTIAL_ERRORS"
+                    elif incomplete_total:
+                        status = "PARTIAL_INCOMPLETE"
+                    else:
+                        status = "OK"
                     concurrency_levels = ",".join(
                         str(value) for value in sorted(cell["concurrency"].unique())
                     )
                     cell_notes = "; ".join(
                         note for note in cell["notes"].dropna().unique() if note
                     )
-                    notes = cell_notes or "zero errors"
+                    totals = (
+                        f"successful={successful_total}, errored={errored_total}, "
+                        f"incomplete={incomplete_total}"
+                    )
+                    notes = f"{totals}; {cell_notes}" if cell_notes else totals
                 rows.append({
                     "machine": machine,
                     "path": path,

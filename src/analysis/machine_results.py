@@ -19,20 +19,26 @@ def percentile(values: pd.Series, percent: float) -> float:
 
 def hardware_label(hardware: dict) -> str:
     software = hardware.get("software", {})
+    gpu_vram_gib = hardware.get("gpu_vram_gib")
+    if gpu_vram_gib is None:
+        gpu_vram_gib = float(hardware["gpu_vram_mib"]) / 1024
     return (
-        f"{hardware['gpu']} / {hardware['gpu_vram_gib']:.2f} GiB; "
+        f"{hardware['gpu']} / {gpu_vram_gib:.2f} GiB; "
         f"{hardware['cpu']}; {hardware['ram_gib']:.2f} GiB RAM; "
-        f"{hardware['os']} {hardware['os_version']}; "
+        f"{hardware['os']} {hardware.get('os_version', '')}; "
         f"NVIDIA driver {hardware['nvidia_driver']}; "
-        f"compute capability {hardware['compute_capability']}; "
-        f"CUDA/PyTorch {software.get('cuda','')}/{software.get('torch','')}; "
-        f"vLLM/GuideLLM {software.get('vllm','')}/{software.get('guidellm','')}; "
-        f"model {software.get('model','')}; {software.get('precision','')}; "
-        f"workloads direct {software.get('baseline_prompt_output','')}, "
-        f"KV {software.get('kv_prompt_output','')}, "
-        f"vLLM {software.get('vllm_prompt_output','')}; "
-        f"warm-ups/repeats {software.get('baseline_warmup_repeats','')}, "
-        f"{software.get('kv_warmup_repeats','')}"
+        f"compute capability {hardware.get('compute_capability', hardware.get('gpu_compute_capability', ''))}; "
+        f"CUDA/PyTorch {software.get('cuda', hardware.get('windows_cuda_runtime', ''))}/"
+        f"{software.get('torch', hardware.get('windows_pytorch', ''))}; "
+        f"vLLM/GuideLLM {software.get('vllm', hardware.get('vllm', ''))}/"
+        f"{software.get('guidellm', hardware.get('guidellm', ''))}; "
+        f"model {software.get('model', 'openai-community/gpt2')}; "
+        f"{software.get('precision', 'FP16')}; "
+        f"workloads direct {software.get('baseline_prompt_output', '')}, "
+        f"KV {software.get('kv_prompt_output', '')}, "
+        f"vLLM {software.get('vllm_prompt_output', '')}; "
+        f"warm-ups/repeats {software.get('baseline_warmup_repeats', '')}, "
+        f"{software.get('kv_warmup_repeats', '')}"
     )
 
 

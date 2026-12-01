@@ -1,0 +1,9 @@
+machine,path,workload,prompt_tokens,output_tokens,concurrency,successful,errored,incomplete,prefill_or_ttft_p50_ms,prefill_or_ttft_p95_ms,decode_or_tpot_p50_ms,decode_or_tpot_p95_ms,output_tps,notes
+rtx3050ti-laptop,direct_decode,long,512,32,1,5,0,0,38.96169998915866,42.27569999638945,18.006483870258013,22.417567090521896,52.174273158100235,"Single in-flight request, KV-cache on, PyTorch eager decode."
+rtx3050ti-laptop,direct_decode,short,32,32,1,5,0,0,18.112300022039562,19.523599988315254,15.0675903160816,21.21291483917664,64.49349129283743,"Single in-flight request, KV-cache on, PyTorch eager decode."
+rtx3050ti-laptop,vllm_served,long,512,32,1,75,0,1,148.054838180542,161.7755889892578,25.802500545978546,31.375274062156677,40.0,
+rtx3050ti-laptop,vllm_served,long,512,32,2,88,0,2,282.5937271118164,299.3648052215576,41.17094725370407,45.22053152322769,46.93333333333334,
+rtx3050ti-laptop,vllm_served,long,512,32,4,136,0,4,555.7534694671631,719.6459770202637,51.400624215602875,61.02906912565231,72.53333333333333,
+rtx3050ti-laptop,vllm_served,short,32,32,1,123,0,1,18.124103546142578,34.323692321777344,13.481184840202332,24.04674142599106,65.60000000000001,This means that the benchmark was likely bottlenecked by the data generation.
+rtx3050ti-laptop,vllm_served,short,32,32,2,132,0,2,48.98238182067871,61.58781051635742,29.019303619861603,33.465027809143066,70.4,This means that the benchmark was likely bottlenecked by the data generation.
+rtx3050ti-laptop,vllm_served,short,32,32,4,216,0,4,72.91531562805176,87.93282508850098,34.52305495738983,35.42029857635498,115.19999999999999,This means that the benchmark was likely bottlenecked by the data generation.
